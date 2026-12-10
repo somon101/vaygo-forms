@@ -10,6 +10,14 @@ import 'package:pdf/widgets.dart' as pw;
 
 import 'templates.dart';
 
+/// Фото для карточки в PDF: подпись, логотип ли (квадрат), файл.
+class PdfPhoto {
+  final String name;
+  final bool square;
+  final Uint8List bytes;
+  const PdfPhoto(this.name, this.square, this.bytes);
+}
+
 /// PDF анкеты по шаблону: шапка VAYGO, разделы, ответы, галочки ☒/☐, таблицы.
 class FormPdf {
   static const _navy = PdfColor.fromInt(0xFF0B1B4D);
@@ -177,13 +185,16 @@ class FormPdf {
     return out;
   }
 
-  static Future<Uint8List> build(FormTemplate t, Map<String, dynamic> values) async {
+  static Future<Uint8List> build(FormTemplate t, Map<String, dynamic> values,
+      {List<PdfPhoto> photos = const []}) async {
     final v = normalizeValues(t, Map<String, dynamic>.of(values));
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
     final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
     final doc = pw.Document(
       title: t.docTitle,
-      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      // Курсивного шрифта нет: курсив печатается тем же DejaVu, иначе вместо
+      // кириллицы были бы квадратики.
+      theme: pw.ThemeData.withFont(base: regular, bold: bold, italic: regular, boldItalic: bold),
     );
     final date = DateFormat('d MMMM yyyy', 'ru').format(DateTime.now());
     final logo = pw.MemoryImage(
@@ -238,6 +249,29 @@ class FormPdf {
               ),
             ),
             for (final q in t.sections[i].questions) ..._question(q, v),
+          ],
+          if (photos.isNotEmpty) ...[
+            pw.Container(
+              width: double.infinity,
+              margin: const pw.EdgeInsets.only(top: 10, bottom: 6),
+              padding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              color: _band,
+              child: _t('${t.sections.length + 1}. ФОТО ДЛЯ КАРТОЧКИ', size: 9.5, bold: true),
+            ),
+            pw.Wrap(spacing: 16, runSpacing: 8, children: [
+              for (final ph in photos)
+                pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+                  pw.Container(
+                    width: ph.square ? 100 : 178,
+                    height: 100,
+                    decoration: pw.BoxDecoration(border: pw.Border.all(color: _line, width: 0.5)),
+                    child: pw.Image(pw.MemoryImage(ph.bytes), fit: pw.BoxFit.cover),
+                  ),
+                  pw.SizedBox(height: 3),
+                  _t(ph.name, size: 8.5, color: _grey),
+                ]),
+            ]),
+            _t('Файлы в нужном формате отправляются вместе с анкетой.', size: 8, italic: true, color: _grey),
           ],
           if (t.footnote != null) ...[
             pw.SizedBox(height: 14),

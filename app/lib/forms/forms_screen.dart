@@ -10,6 +10,7 @@ import 'form_fill_screen.dart';
 import 'logo.dart';
 import 'pal.dart';
 import 'templates.dart';
+import '../photos/photos_view.dart';
 
 /// Значок типа анкеты в списках.
 IconData templateIcon(String id) => switch (id) {
@@ -31,6 +32,7 @@ class _FormsScreenState extends State<FormsScreen> {
   final _repo = FormStore.instance;
   List<FormRecord> _items = [];
   bool _loading = true;
+  int _tab = 0; // 0 — анкеты, 1 — фото
 
   @override
   void initState() {
@@ -104,6 +106,37 @@ class _FormsScreenState extends State<FormsScreen> {
           ]),
         ),
       ),
+    );
+  }
+
+  /// Переключатель «Анкеты | Фото».
+  Widget _tabs(FPal p) {
+    Widget tab(String text, int i) {
+      final on = _tab == i;
+      return Expanded(
+        child: Material(
+          color: on ? p.accent : Colors.transparent,
+          shape: const StadiumBorder(),
+          child: InkWell(
+            customBorder: const StadiumBorder(),
+            onTap: () => setState(() => _tab = i),
+            child: Container(
+              height: 40,
+              alignment: Alignment.center,
+              child: Text(text,
+                  style: fts(p, size: 14, w: on ? FontWeight.w800 : FontWeight.w600,
+                      color: on ? p.onAccent : p.mut)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+          color: p.card, borderRadius: BorderRadius.circular(24), border: Border.all(color: p.line)),
+      child: Row(children: [tab('Анкеты', 0), tab('Фото', 1)]),
     );
   }
 
@@ -240,7 +273,7 @@ class _FormsScreenState extends State<FormsScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('Анкеты',
+                    Text(_tab == 0 ? 'Анкеты' : 'Фото',
                         style: TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
@@ -250,11 +283,17 @@ class _FormsScreenState extends State<FormsScreen> {
                     Text('VAYGO', style: fts(p, size: 12, w: FontWeight.w600, color: p.mut)),
                   ]),
                 ),
-                FAddBtn('Анкета', _pickType),
+                if (_tab == 0) FAddBtn('Анкета', _pickType),
               ]),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: _tabs(p),
+            ),
             Expanded(
-              child: _loading
+              child: _tab == 1
+                  ? const PhotosView()
+                  : _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _items.isEmpty
                       ? Center(

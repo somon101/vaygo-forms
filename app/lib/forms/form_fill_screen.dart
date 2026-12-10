@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../data/form_record.dart';
 import '../data/store.dart';
+import '../photos/form_photos_block.dart';
+import '../photos/photo_spec.dart';
 import 'form_actions.dart';
 import 'form_pdf.dart';
 import 'pal.dart';
@@ -26,6 +30,7 @@ class _FormFillScreenState extends State<FormFillScreen> {
   int _step = 0;
   bool _busy = false;
   bool _closing = false;
+  int _photoCount = 0;
 
   FormTemplate get _t => widget.template;
   Map<String, dynamic> get _v => _rec.values;
@@ -74,14 +79,23 @@ class _FormFillScreenState extends State<FormFillScreen> {
     return n;
   }
 
-  bool get _hasData => _answered > 0;
+  bool get _hasData => _answered > 0 || _photoCount > 0;
+
+  /// Последний шаг — «Фото для карточки» (не раздел шаблона, есть у всех анкет).
+  int get _steps => _t.sections.length + 1;
+  bool get _photoStep => _step == _t.sections.length;
 
   // ---------- Сохранение ----------
 
   Future<void> _persist({required bool pdf}) async {
     _rec.title = _title;
     if (pdf) {
-      final bytes = await FormPdf.build(_t, _v);
+      final photos = [
+        for (final ph in await _repo.photosForForm(_rec.id))
+          if (await File(ph.path).exists())
+            PdfPhoto(ph.spec.name, ph.kind == PhotoKind.logo, await File(ph.path).readAsBytes()),
+      ];
+      final bytes = await FormPdf.build(_t, _v, photos: photos);
       _rec.pdfPath = await FormPdf.saveFile(_rec.id, bytes);
     }
     await _repo.saveForm(_rec);
@@ -411,7 +425,7 @@ class _FormFillScreenState extends State<FormFillScreen> {
   // ---------- Шаги ----------
 
   void _goStep(int i) {
-    final last = _t.sections.length - 1;
+    final last = _steps - 1;
     FocusScope.of(context).unfocus();
     setState(() => _step = i.clamp(0, last).toInt());
     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -424,8 +438,8 @@ class _FormFillScreenState extends State<FormFillScreen> {
     final p = FPal.of(context);
     final n = _answered;
     final total = _t.questionCount;
-    final last = _step == _t.sections.length - 1;
-    final sec = _t.sections[_step];
+    final last = _step == _steps - 1;
+    final sec = _photoStep ? null : _t.sections[_step];
     final canSave = _title.isNotEmpty;
     return FormsTheme(
       child: PopScope(
@@ -449,9 +463,9 @@ class _FormFillScreenState extends State<FormFillScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Шаг ${_step + 1} из ${_t.sections.length} · ${_t.name}',
+                      Text('Шаг ${_step + 1} из $_steps · ${_t.name}',
                           style: fts(p, size: 13, w: FontWeight.w500, color: p.mut)),
-                      Text(sec.title,
+                      Text(sec?.title ?? 'Фото для карточки',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -459,8 +473,8 @@ class _FormFillScreenState extends State<FormFillScreen> {
                               fontWeight: FontWeight.w800,
                               letterSpacing: -.5,
                               color: p.ink)),
-                      if (sec.note != null)
-                        Text(sec.note!,
+                      if (sec?.note != null)
+                        Text(sec!.note!,
                             style: fts(p, size: 12.5, w: FontWeight.w500, color: p.run)),
                     ]),
                   ),
@@ -469,7 +483,7 @@ class _FormFillScreenState extends State<FormFillScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                 child: Row(children: [
-                  for (var i = 0; i < _t.sections.length; i++) ...[
+                  for (var i = 0; i < _steps; i++) ...[
                     if (i > 0) const SizedBox(width: 4),
                     Expanded(
                       child: GestureDetector(
@@ -506,15 +520,22 @@ class _FormFillScreenState extends State<FormFillScreen> {
                             style: fts(p, size: 13, w: FontWeight.w500, color: p.mut)),
                       ),
                     ],
-                    FCard(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        for (var j = 0; j < sec.questions.length; j++)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: j == sec.questions.length - 1 ? 0 : 16),
-                            child: _question(p, sec.questions[j]),
-                          ),
-                      ]),
-                    ),
+                    if (sec == null)
+                      FormPhotosBlock(
+                        formId: _rec.id,
+                        title: _title,
+                        onCount: (n) => _photoCount = n,
+                      )
+                    else
+                      FCard(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          for (var j = 0; j < sec.questions.length; j++)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: j == sec.questions.length - 1 ? 0 : 16),
+                              child: _question(p, sec.questions[j]),
+                            ),
+                        ]),
+                      ),
                     if (last && _t.footnote != null)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
