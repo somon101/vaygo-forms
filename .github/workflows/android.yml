@@ -82,6 +82,10 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/app/lib" "$GITHUB_WORKSPACE/app/pubspec.yaml" "$GITHUB_WORKSPACE/app/assets" .
           # название на русском под значком, только вертикальный экран
           sed -i 's|android:label="[^"]*"|android:label="'"$APP_LABEL"'"|; s|<activity|<activity android:screenOrientation="portrait"|' android/app/src/main/AndroidManifest.xml
+          # сохранение готовых фото в галерею на Android 7–9 (на 10+ разрешение не нужно)
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|<application|<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />\n    <application android:requestLegacyExternalStorage="true"|' "$M"
+          grep -q 'requestLegacyExternalStorage' "$M" || { echo "::error::Не удалось дописать разрешение в $M"; exit 1; }
       - name: Постоянный ключ подписи (из секретов репозитория)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}

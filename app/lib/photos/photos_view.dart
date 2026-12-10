@@ -112,11 +112,13 @@ class _PhotosViewState extends State<PhotosView> {
             borderRadius: BorderRadius.circular(22), side: BorderSide(color: p.line)),
         onSelected: (v) {
           if (v == 'share') sharePhoto(context, ph, title: title);
+          if (v == 'device') savePhotoToDevice(context, ph, title: title);
           if (v == 'attach') _attach(ph);
           if (v == 'free') _repo.attachPhoto(ph, null);
           if (v == 'delete') _delete(ph);
         },
         itemBuilder: (_) => [
+          PopupMenuItem(value: 'device', child: Text('Сохранить в телефон', style: fts(p))),
           PopupMenuItem(value: 'share', child: Text('Поделиться', style: fts(p))),
           PopupMenuItem(
               value: 'attach',
@@ -202,6 +204,17 @@ class _PhotosViewState extends State<PhotosView> {
               Text(templateById(_forms[e.key]!.type)?.name ?? 'Анкета',
                   style: fts(p, size: 12.5, w: FontWeight.w500, color: p.mut)),
               for (final ph in e.value) _photoRow(p, ph, formLabel(_forms[e.key]!)),
+              if (e.value.length > 1)
+                TextButton.icon(
+                  onPressed: () async {
+                    for (final ph in e.value) {
+                      await savePhotoToDevice(context, ph, title: formLabel(_forms[e.key]!));
+                    }
+                  },
+                  icon: Icon(Icons.download_rounded, size: 18, color: p.ink),
+                  label: Text('Сохранить все в телефон',
+                      style: fts(p, size: 13.5, w: FontWeight.w700)),
+                ),
             ]),
           ),
         ],

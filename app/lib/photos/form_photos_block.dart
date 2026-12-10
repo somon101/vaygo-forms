@@ -139,14 +139,19 @@ class _FormPhotosBlockState extends State<FormPhotosBlock> {
           ),
         ]),
         if (ph != null)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
+          Wrap(alignment: WrapAlignment.spaceBetween, children: [
+            TextButton.icon(
+              onPressed: () => savePhotoToDevice(context, ph, title: widget.title),
+              icon: Icon(Icons.download_rounded, size: 18, color: p.ink),
+              label: Text('Сохранить в телефон',
+                  style: fts(p, size: 12.5, w: FontWeight.w700)),
+            ),
+            TextButton(
               onPressed: () => _repo.attachPhoto(ph, null),
-              child: Text('Открепить (останется в «Фото»)',
+              child: Text('Открепить',
                   style: fts(p, size: 12.5, w: FontWeight.w600, color: p.mut)),
             ),
-          ),
+          ]),
       ]),
     );
   }

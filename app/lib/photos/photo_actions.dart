@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -88,6 +89,33 @@ Future<void> sharePhoto(BuildContext context, PhotoRecord ph, {String title = ''
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Не удалось отправить фото')));
     }
+  }
+}
+
+/// Сохранить готовое фото в галерею телефона (альбом «VAYGO»).
+/// На компьютере — в папку «Документы/Анкеты VAYGO/Фото».
+Future<void> savePhotoToDevice(BuildContext context, PhotoRecord ph, {String title = ''}) async {
+  if (_desktop) return sharePhoto(context, ph, title: title);
+  void say(String t) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
+    }
+  }
+
+  try {
+    if (!await Gal.hasPermission(toAlbum: true) &&
+        !await Gal.requestPermission(toAlbum: true)) {
+      say('Нет разрешения на сохранение в галерею');
+      return;
+    }
+    // Копия с понятным именем: так файл и называется в галерее.
+    final tmp = p.join((await getTemporaryDirectory()).path, photoFileName(ph, title));
+    await File(ph.path).copy(tmp);
+    await Gal.putImage(tmp, album: 'VAYGO');
+    await File(tmp).delete().catchError((_) => File(tmp));
+    say('Сохранено в галерею, альбом «VAYGO»');
+  } catch (_) {
+    say('Не удалось сохранить фото в галерею');
   }
 }
 
