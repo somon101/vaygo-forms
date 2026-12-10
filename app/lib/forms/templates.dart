@@ -75,6 +75,10 @@ class FormTemplate {
   final Map<String, String> prefill; // ключ поля -> поле партнёра
   final String? resultKey; // поле с итогом для метки в списке
   final bool signatureLine; // в конце PDF строка для подписи от руки
+  /// Поле карточки, которое в этом шаблоне уже есть под другим ключом
+  /// (ключ карточки -> ключ шаблона), чтобы не дублировать по смыслу.
+  /// Например, у аптеки документ о квалификации — это фармлицензия.
+  final Map<String, String> cardAliases;
   final List<FormSection> sections;
 
   const FormTemplate({
@@ -90,6 +94,7 @@ class FormTemplate {
     this.prefill = const {},
     this.resultKey,
     this.signatureLine = false,
+    this.cardAliases = const {},
   });
 
   int get questionCount =>
@@ -107,6 +112,7 @@ class FormTemplate {
         prefill: prefill,
         resultKey: resultKey,
         signatureLine: signatureLine,
+        cardAliases: cardAliases,
         sections: s,
       );
 
@@ -135,10 +141,10 @@ class FormTemplate {
   /// вторым, сразу после данных партнёра.
   FormTemplate withCompanyCard() {
     final keys = _keys;
-    final missing =
-        companyCardQuestions.where((q) => !keys.contains(q.key)).toList();
+    bool has(String k) => keys.contains(k) || keys.contains(cardAliases[k]);
+    final missing = companyCardQuestions.where((q) => !has(q.key)).toList();
     if (missing.isEmpty || sections.isEmpty) return this;
-    final cardKeys = {for (final q in companyCardQuestions) q.key};
+    final cardKeys = {for (final q in companyCardQuestions) q.key, ...cardAliases.values};
     final i = sections
         .indexWhere((s) => s.questions.any((q) => cardKeys.contains(q.key)));
     if (i < 0) {
@@ -852,10 +858,324 @@ const restaurantForm = FormTemplate(
   ],
 );
 
+// ------------------------------------------------------------------
+// Анкета аптеки
+// ------------------------------------------------------------------
+
+const pharmacyForm = FormTemplate(
+  id: 'pharmacy',
+  name: 'Аптека',
+  subtitle: 'Подключение аптеки или аптечной сети',
+  docTitle: 'АНКЕТА АПТЕЧНОГО ПАРТНЁРА',
+  docSubtitle:
+      'Для подключения аптеки или аптечной сети к мультисервисной платформе VAYGO',
+  intro:
+      'Условия VAYGO: комиссия с аптеки — 0%; подключение и ежемесячная плата — 0 ₽. Условия доставки и расчётов закрепляются договором.',
+  titleKeys: ['name', 'legal'],
+  prefill: {'name': 'name', 'addr': 'address', 'phone': 'phone'},
+  cardAliases: {'qualdoc': 'lic'},
+  sections: [
+    FormSection('Сведения об аптеке', [
+      FormQuestion.text('name', 'Торговое наименование'),
+      FormQuestion.text('phone', 'Телефон аптеки'),
+      FormQuestion.text('addr', 'Юридический адрес'),
+      FormQuestion.text('site', 'Сайт / социальные сети'),
+      FormQuestion.text('contact', 'Контактное лицо, должность'),
+      FormQuestion.text('contactphone', 'Телефон контакта'),
+      FormQuestion.email('email', 'Электронная почта для уведомлений',
+          hint: 'name@example.com'),
+      FormQuestion.one('format', 'Формат работы', ['Одна аптека', 'Сеть аптек']),
+    ]),
+    // Форма работы, налоги, подписант и право на помещение добавляются сами.
+    // Документ о квалификации — фармлицензия (раздел «Лицензии и разрешения»).
+    FormSection(companyCardTitle, [
+      FormQuestion.text('legal', 'Полное наименование юрлица / ИП'),
+      FormQuestion.text('inn', 'ИНН'),
+      FormQuestion.text('kpp', 'КПП (если есть)'),
+      FormQuestion.text('ogrn', 'ОГРН / ОГРНИП'),
+      FormQuestion.text('payee', 'Получатель платежей (наименование)'),
+      FormQuestion.text('account', 'Расчётный счёт'),
+      FormQuestion.text('bank', 'Банк'),
+      FormQuestion.text('bik', 'БИК'),
+      FormQuestion.text('corr', 'Корреспондентский счёт'),
+    ], note: companyCardNote),
+    FormSection('Лицензии и разрешения', [
+      FormQuestion.text('lic', 'Фармлицензия: номер, дата'),
+      FormQuestion.text('licholder', 'Лицензиат / адрес(а) деятельности'),
+      FormQuestion.one('rx', 'Разрешение Росздравнадзора на дистанционную торговлю лекарствами',
+          ['Есть', 'Нет', 'В оформлении']),
+      FormQuestion.text('rxnum', 'Номер / дата разрешения (если есть)'),
+      FormQuestion.many('sell', 'Что планируется размещать в VAYGO', [
+        'Безрецептурные лекарства', 'Аптечные товары (не лекарства)',
+      ]),
+    ], note:
+        'Для дистанционной продажи лекарств нужны лицензия и разрешение Росздравнадзора. Рецептурные препараты и запрещённые категории в онлайн-заказ не включаются.'),
+    FormSection('Точки выдачи и график', [
+      FormQuestion.text('branches', 'Количество филиалов'),
+      FormQuestion.longText('points', 'Адрес(а), ориентир, вход',
+          hint: 'Для каждого филиала: адрес, ориентир, вход'),
+      FormQuestion.text('hours', 'Режим работы / праздничные дни'),
+      FormQuestion.text('branchphone', 'Контактный телефон филиала(ов)'),
+    ], note:
+        'Если филиалов несколько, приложите список адресов, режимов работы, телефонов и лицензированных мест деятельности.'),
+    FormSection('Ассортимент и каталог', [
+      FormQuestion.many('cats', 'Категории товаров', [
+        'Лекарства без рецепта', 'Медицинские изделия', 'БАД', 'Косметика и уход',
+      ]),
+      FormQuestion.many('cats2', 'Дополнительные категории', [
+        'Товары для детей', 'Гигиена', 'Прочее',
+      ]),
+      FormQuestion.text('catlimits', 'Прочие категории / ограничения'),
+      FormQuestion.text('sku', 'Ориентировочное число SKU'),
+      FormQuestion.many('catsrc', 'Источник каталога', [
+        'Учётная система / API', 'Excel/CSV/XML', 'Ручная загрузка',
+      ]),
+      FormQuestion.text('priceby', 'Кто обновляет цены и остатки'),
+      FormQuestion.one('stockfreq', 'Актуализация остатков',
+          ['Автоматически', 'Несколько раз в день', 'Вручную']),
+      FormQuestion.one('photo', 'Фото товаров и описания',
+          ['Предоставляет аптека', 'Есть у поставщика', 'Нужна загрузка']),
+      FormQuestion.one('marking', 'Есть учёт обязательной маркировки и МДЛП',
+          ['Да', 'Нет', 'Не применяется']),
+    ], note:
+        'Заполняется ответственным сотрудником аптеки совместно с менеджером VAYGO.'),
+    FormSection('Программы и интеграция', [
+      FormQuestion.many('prog', 'Учётная / аптечная программа', [
+        '1С: Розница. Аптека',
+        'М-Аптека плюс',
+        'Ф-Аптека',
+        'Эприка',
+        'Мегаптека',
+        'СБИС',
+        'Не используется',
+      ], other: true, accounting: true),
+      FormQuestion.text('progver', 'Версия программы / разработчик'),
+      FormQuestion.one('connect', 'Способ подключения к VAYGO',
+          ['API / интеграция', 'Через кабинет VAYGO', 'Пока не определено']),
+      FormQuestion.text('techcontact', 'Технический контакт (ФИО, телефон)'),
+      FormQuestion.text('techemail', 'Email технического специалиста',
+          hint: 'name@example.com'),
+      FormQuestion.many('sync', 'Что можно синхронизировать',
+          ['Товары и цены', 'Остатки', 'Статусы заказов']),
+      FormQuestion.longText('integlimits', 'Особенности интеграции / ограничения'),
+    ]),
+    FormSection('Приём, сборка и выдача заказов', [
+      FormQuestion.text('acceptby', 'Кто принимает онлайн-заказы'),
+      FormQuestion.text('confirmtime', 'Время подтверждения'),
+      FormQuestion.text('assembletime', 'Время сборки'),
+      FormQuestion.one('acceptmode', 'Приём заказов',
+          ['В часы работы', 'Круглосуточно с обработкой в рабочее время']),
+      FormQuestion.many('handover', 'Передача заказов',
+          ['В кабинете VAYGO', 'В аптечной программе', 'Другое']),
+      FormQuestion.one('replace', 'Замены отсутствующих товаров',
+          ['Только после согласования с покупателем', 'Не допускаются']),
+      FormQuestion.text('assemblecontact', 'Контакт ответственного за сборку'),
+    ]),
+    FormSection('Выдача и доставка', [
+      FormQuestion.many('pickup', 'Доступные способы получения',
+          ['Самовывоз', 'Доставка курьером (при соблюдении требований)']),
+      FormQuestion.text('courieraddr', 'Адрес передачи заказов курьеру'),
+      FormQuestion.text('couriertime', 'Время передачи заказов курьеру'),
+      FormQuestion.one('temp', 'Нужен ли специальный температурный режим',
+          ['Да', 'Нет', 'Для части позиций']),
+      FormQuestion.text('tempgroups', 'Какие группы требуют спецусловий'),
+      FormQuestion.one('packing',
+          'Возможность обеспечить упаковку и условия транспортировки',
+          ['Да', 'Нет', 'Нужна отдельная схема']),
+      FormQuestion.text('deliverycontact', 'Контакт по вопросам выдачи / доставки'),
+    ], note: 'Информация для запуска, договора и последующего сопровождения.'),
+    FormSection('Финансовые и договорные сведения', [
+      FormQuestion.one('payfreq', 'Предпочтительный график перечислений',
+          ['Ежедневно', 'Раз в неделю', 'Два раза в месяц', 'Раз в месяц']),
+      FormQuestion.text('accountant', 'Контакт бухгалтера / email'),
+      FormQuestion.longText('cancelterms', 'Условия отмены / возврата заказа'),
+    ], note:
+        'Продажу товаров осуществляет аптека. Безналичная оплата, чеки, возвраты и перечисления средств оформляются в договоре и техническом регламенте.'),
+    FormSection('Комплект документов и подтверждение', [
+      FormQuestion.many('attach', 'Приложения к анкете', [
+        'Карточка предприятия', 'Сведения о фармлицензии',
+        'Разрешение на дистанционную торговлю (если есть)',
+      ]),
+      FormQuestion.many('extra', 'Дополнительные материалы', [
+        'Список филиалов', 'Выгрузка каталога', 'Контакты IT-специалиста',
+      ]),
+      FormQuestion.text('respons', 'Ответственный за подключение'),
+      FormQuestion.text('filldate', 'Дата заполнения'),
+      FormQuestion.text('sign', 'Подпись / ФИО'),
+    ]),
+    FormSection('Служебная отметка VAYGO', [
+      FormQuestion.many('mark', 'Отметка', [
+        'Анкета принята', 'Документы проверены',
+        'Интеграция согласована', 'Тестовый заказ выполнен',
+      ]),
+    ], note: 'Заполняет менеджер VAYGO'),
+  ],
+);
+
+// ------------------------------------------------------------------
+// Анкета цветочного магазина
+// ------------------------------------------------------------------
+
+const flowerForm = FormTemplate(
+  id: 'flower',
+  name: 'Цветочный магазин',
+  subtitle: 'Подключение цветочного магазина или салона',
+  docTitle: 'АНКЕТА ЦВЕТОЧНОГО МАГАЗИНА',
+  docSubtitle: 'Для подключения магазина к приложению VAYGO',
+  intro:
+      'Заполните доступные сведения; отсутствующие данные можно уточнить с менеджером.',
+  footnote:
+      'Анкета используется для подготовки подключения. Комиссия, сроки выплат, порядок возвратов и иные обязательства определяются отдельным соглашением сторон.',
+  titleKeys: ['name', 'legal'],
+  prefill: {'name': 'name', 'addr': 'address', 'phone': 'phone'},
+  // форма деятельности хранится под ключом 'form' (как в первых анкетах)
+  cardAliases: {bizFormKey: 'form'},
+  sections: [
+    FormSection('Сведения о магазине', [
+      FormQuestion.text('name', 'Торговое название магазина'),
+      FormQuestion.text('addr', 'Фактический адрес магазина'),
+      FormQuestion.text('points', 'Количество торговых точек'),
+      FormQuestion.text('contact', 'Контактное лицо и должность'),
+      FormQuestion.text('phone', 'Контактный телефон / WhatsApp'),
+      FormQuestion.email('email', 'Электронная почта для уведомлений',
+          hint: 'name@example.com'),
+      FormQuestion.text('site', 'Сайт / социальные сети'),
+    ]),
+    // Подписант, право на помещение и документ о квалификации добавляются сами.
+    FormSection(companyCardTitle, [
+      FormQuestion.one('form', 'Форма работы с VAYGO',
+          ['ООО', 'ИП', 'Самозанятый', 'Физическое лицо']),
+      FormQuestion.text('legal', 'Юридическое наименование / Ф. И. О.'),
+      FormQuestion.text('inn', 'ИНН'),
+      FormQuestion.text('ogrn', 'ОГРН / ОГРНИП (если есть)'),
+      FormQuestion.text('tax', 'Применяемая система налогообложения'),
+      FormQuestion.text('vat', 'Ставка НДС / основание без НДС'),
+      FormQuestion.text('bank', 'Банк и получатель платежей'),
+      FormQuestion.text('account', 'Расчётный счёт / реквизиты (можно приложить)'),
+    ], note: companyCardNote),
+    FormSection('График и возможности', [
+      FormQuestion.text('hours', 'Режим работы по дням недели'),
+      FormQuestion.one('r24', 'Работа круглосуточно', ['Да', 'Нет']),
+      FormQuestion.one('preorder', 'Приём заказов на будущую дату / время',
+          ['Да', 'Нет']),
+      FormQuestion.one('urgent', 'Возможен срочный заказ', ['Да', 'Нет']),
+      FormQuestion.text('assemblemin', 'Минимальное время сборки букета',
+          hint: 'в минутах'),
+      FormQuestion.text('holidays', 'Работа в праздничные дни / особенности'),
+    ]),
+    FormSection('Ассортимент', [
+      FormQuestion.many('cats', 'Категории товаров (отметьте все подходящие)', [
+        'Готовые букеты', 'Авторские букеты', 'Цветы поштучно',
+        'Композиции в корзинах', 'Цветы в коробках', 'Свадебная флористика',
+        'Комнатные растения', 'Искусственные цветы', 'Воздушные шары',
+        'Мягкие игрушки', 'Открытки', 'Подарочные наборы',
+      ]),
+      FormQuestion.text('othercats', 'Другие категории товаров'),
+      FormQuestion.text('skus', 'Приблизительное число позиций'),
+      FormQuestion.text('minorder', 'Минимальная сумма заказа', hint: '₽'),
+      FormQuestion.text('avgcheck', 'Средний чек', hint: '₽'),
+      FormQuestion.one('custom', 'Сборка букета по индивидуальному запросу',
+          ['Да', 'Нет']),
+      FormQuestion.one('colorchoice', 'Выбор клиентом цвета / количества цветов',
+          ['Да', 'Нет']),
+      FormQuestion.text('extras', 'Дополнительные услуги (упаковка и др.)'),
+    ]),
+    FormSection('Цены и обработка заказов', [
+      FormQuestion.one('seasonal', 'Цены меняются по сезону / к праздникам',
+          ['Да', 'Нет']),
+      FormQuestion.text('updfreq', 'Как часто обновляется ассортимент'),
+      FormQuestion.text('priceresp', 'Ответственный за цены и наличие в VAYGO'),
+      FormQuestion.one('replace',
+          'Замена цветов при отсутствии согласовывается с клиентом', ['Да', 'Нет']),
+      FormQuestion.one('photoprev', 'Фото готового букета клиенту до отправки',
+          ['Да', 'Нет']),
+      FormQuestion.one('cardtext', 'Принимаете ли заказы с текстом открытки',
+          ['Да', 'Нет']),
+      FormQuestion.text('confirmmin', 'Максимальное время подтверждения заказа',
+          hint: 'в минутах'),
+      FormQuestion.text('confirmphone', 'Телефон для оперативного подтверждения заказов'),
+    ]),
+    FormSection('Получение заказа и доставка', [
+      FormQuestion.many('pickup', 'Способы получения заказа', [
+        'Самовывоз', 'Собственная доставка', 'Курьер VAYGO (после согласования)',
+      ]),
+      FormQuestion.text('pickaddr', 'Адрес / точка самовывоза'),
+      FormQuestion.text('zone', 'Зона собственной доставки'),
+      FormQuestion.text('delcost', 'Стоимость собственной доставки', hint: '₽'),
+      FormQuestion.one('freedel', 'Бесплатная доставка от суммы заказа',
+          ['Да', 'Нет']),
+      FormQuestion.text('freefrom', 'При наличии: от какой суммы', hint: '₽'),
+      FormQuestion.text('deltime', 'Обычное время доставки', hint: 'в минутах'),
+      FormQuestion.one('timedel', 'Доставка к указанному времени', ['Да', 'Нет']),
+      FormQuestion.one('anon', 'Анонимная доставка (без имени отправителя)',
+          ['Да', 'Нет']),
+      FormQuestion.one('surprise', 'Доставка-сюрприз получателю', ['Да', 'Нет']),
+      FormQuestion.longText('limits', 'Ограничения при доставке / особые условия'),
+    ]),
+    FormSection('Каталог и учёт товаров', [
+      FormQuestion.one('catalog', 'Есть действующий электронный каталог',
+          ['Да', 'Нет']),
+      FormQuestion.many('catformat', 'Формат товарного каталога',
+          ['Excel', '1С', 'МойСклад', 'Другое']),
+      FormQuestion.many('system', 'Система учёта', [
+        'Posiflora',
+        '1С',
+        'МойСклад',
+        'Эвотор',
+        'Контур.Маркет',
+        'Excel / Google Таблицы',
+        'Не используется',
+      ], other: true, accounting: true),
+      FormQuestion.one('photos', 'Есть качественные фотографии товаров',
+          ['Да', 'Частично', 'Нет']),
+      FormQuestion.text('photoswho', 'Кто предоставит фото, названия и описания'),
+      FormQuestion.text('catupd', 'Кто будет обновлять каталог в VAYGO'),
+      FormQuestion.one('photouse',
+          'Разрешаете использование предоставленных фото и описаний в карточках товаров VAYGO',
+          ['Да', 'Требует согласования']),
+    ]),
+    FormSection('Расчёты и коммерческие условия', [
+      FormQuestion.one('payfreq', 'Предпочтительная периодичность выплат', [
+        'Ежедневно', 'Раз в неделю', 'Раз в две недели', 'Раз в месяц',
+        'По согласованию',
+      ]),
+      FormQuestion.text('fee', 'Предполагаемая комиссия VAYGO',
+          hint: '% (согласовывается)'),
+      FormQuestion.one('refund',
+          'Согласование отмены / возврата через ответственного', ['Да', 'Нет']),
+      FormQuestion.text('refundresp', 'Ответственный по вопросам возвратов'),
+    ]),
+    FormSection('Организация подключения', [
+      FormQuestion.text('techcontact', 'Контакт для технического подключения'),
+      FormQuestion.text('notifyphone', 'Номер для рабочих уведомлений'),
+      FormQuestion.one('training', 'Понадобится обучение работе с заказами',
+          ['Да', 'Нет']),
+      FormQuestion.one('catready', 'Готовность каталога',
+          ['Готов', 'Нужна помощь', 'В работе']),
+      FormQuestion.text('startdate', 'Желаемая дата начала приёма заказов'),
+      FormQuestion.longText('comment', 'Комментарий / особые пожелания'),
+      FormQuestion.many('handed', 'Что передано менеджеру VAYGO', [
+        'Реквизиты', 'Меню / прайс', 'Фотографии', 'График работы',
+        'Контакты ответственного',
+      ]),
+      FormQuestion.text('filldate', 'Дата заполнения'),
+      FormQuestion.text('manager', 'Менеджер VAYGO'),
+      FormQuestion.text('sign', 'Подпись представителя магазина'),
+    ]),
+  ],
+);
+
 /// Все типы анкет. Чтобы добавить новый тип: описать шаблон выше и дописать
 /// его сюда. Почта, карточка предприятия (с формой работы: ИП, самозанятый,
 /// ООО, физлицо) и система учёта добавятся сами, если их нет в шаблоне.
-final formTemplates = <FormTemplate>[groceryForm, hotelForm, servicesForm, restaurantForm]
+final formTemplates = <FormTemplate>[
+  groceryForm,
+  hotelForm,
+  pharmacyForm,
+  flowerForm,
+  servicesForm,
+  restaurantForm,
+]
     .map((t) => t.withStandardFields())
     .toList();
 

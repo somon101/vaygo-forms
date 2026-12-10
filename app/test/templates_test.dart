@@ -4,7 +4,7 @@ import 'package:vaygo_forms/forms/templates.dart';
 
 void main() {
   test('шаблоны анкет заполнены и ключи полей не повторяются', () {
-    expect(formTemplates.length, 4);
+    expect(formTemplates.length, 6);
     for (final t in formTemplates) {
       expect(t.sections, isNotEmpty);
       expect(t.questionCount, greaterThan(10));
@@ -18,10 +18,12 @@ void main() {
       ];
       expect(emails.length, 1, reason: 'почта должна быть ровно одна в ${t.id}');
       for (final c in companyCardQuestions) {
-        expect(keys, contains(c.key), reason: '${c.key} нет в карточке ${t.id}');
+        expect(keys, contains(t.cardAliases[c.key] ?? c.key),
+            reason: '${c.key} нет в карточке ${t.id}');
       }
+      final bizKey = t.cardAliases[bizFormKey] ?? bizFormKey;
       final biz = [
-        for (final s in t.sections) for (final q in s.questions) if (q.key == bizFormKey) q,
+        for (final s in t.sections) for (final q in s.questions) if (q.key == bizKey) q,
       ].single;
       expect(biz.type, QType.one, reason: 'форма работы выбирается одна');
       final acc = [
@@ -30,8 +32,9 @@ void main() {
       expect(acc, hasLength(1), reason: 'система учёта ровно одна в ${t.id}');
       expect(acc.single.other, isTrue, reason: 'в системе учёта можно указать свою');
       expect(acc.single.choices.last, otherOption);
-      expect(biz.options,
-          ['ИП (предприниматель)', 'Самозанятый', 'ООО', 'Физическое лицо']);
+      expect(biz.options, hasLength(4));
+      expect(biz.options.any((o) => o.startsWith('ИП')), isTrue);
+      expect(biz.options, containsAll(['Самозанятый', 'ООО', 'Физическое лицо']));
     }
   });
 

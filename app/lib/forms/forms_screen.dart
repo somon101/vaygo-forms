@@ -17,6 +17,8 @@ IconData templateIcon(String id) => switch (id) {
       'hotel' => Icons.hotel_outlined,
       'services' => Icons.handyman_outlined,
       'restaurant' => Icons.restaurant_outlined,
+      'pharmacy' => Icons.local_pharmacy_outlined,
+      'flower' => Icons.local_florist_outlined,
       _ => Icons.shopping_cart_outlined,
     };
 
