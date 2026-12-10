@@ -83,7 +83,11 @@ class _FormsScreenState extends State<FormsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            _icon(p, t.id == 'hotel' ? Icons.hotel_outlined : Icons.shopping_cart_outlined),
+            _icon(p, switch (t.id) {
+              'hotel' => Icons.hotel_outlined,
+              'services' => Icons.handyman_outlined,
+              _ => Icons.shopping_cart_outlined,
+            }),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
