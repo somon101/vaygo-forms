@@ -4,7 +4,7 @@ import 'package:vaygo_forms/forms/templates.dart';
 
 void main() {
   test('шаблоны анкет заполнены и ключи полей не повторяются', () {
-    expect(formTemplates.length, 3);
+    expect(formTemplates.length, 4);
     for (final t in formTemplates) {
       expect(t.sections, isNotEmpty);
       expect(t.questionCount, greaterThan(10));
@@ -24,6 +24,12 @@ void main() {
         for (final s in t.sections) for (final q in s.questions) if (q.key == bizFormKey) q,
       ].single;
       expect(biz.type, QType.one, reason: 'форма работы выбирается одна');
+      final acc = [
+        for (final s in t.sections) for (final q in s.questions) if (q.accounting) q,
+      ];
+      expect(acc, hasLength(1), reason: 'система учёта ровно одна в ${t.id}');
+      expect(acc.single.other, isTrue, reason: 'в системе учёта можно указать свою');
+      expect(acc.single.choices.last, otherOption);
       expect(biz.options,
           ['ИП (предприниматель)', 'Самозанятый', 'ООО', 'Физическое лицо']);
     }
@@ -46,7 +52,8 @@ void main() {
     expect(fixed.sections.length, 3);
     expect(fixed.sections[1].title, companyCardTitle);
     expect(fixed.sections[1].questions.first.key, bizFormKey);
-    expect(fixed.sections[1].questions.length, companyCardQuestions.length);
+    // карточка + общий вопрос о системе учёта в её конце
+    expect(fixed.sections[1].questions.length, companyCardQuestions.length + 1);
     expect(fixed.withStandardFields().questionCount, fixed.questionCount);
   });
 
@@ -89,6 +96,37 @@ void main() {
     expect(fixed.sections.first.questions.length, 2);
     // повторный вызов ничего не дублирует
     expect(fixed.withEmailField().sections.first.questions.length, 2);
+  });
+
+  test('в шаблон без системы учёта добавляется общий вопрос', () {
+    const bare = FormTemplate(
+      id: 'w',
+      name: 'Тест',
+      subtitle: '',
+      docTitle: 'Т',
+      docSubtitle: '',
+      titleKeys: ['a'],
+      sections: [
+        FormSection('Данные', [FormQuestion.text('a', 'Название')]),
+      ],
+    );
+    final fixed = bare.withStandardFields();
+    final card = fixed.sections.firstWhere((s) => s.title == companyCardTitle);
+    expect(card.questions.last.accounting, isTrue);
+    expect(fixed.withStandardFields().questionCount, fixed.questionCount);
+  });
+
+  test('старый текстовый ответ становится вариантом «Другое»', () {
+    final hotel = templateById('hotel')!;
+    final v = normalizeValues(hotel, {'pms': 'Своя программа', 'crm': 'Excel'});
+    expect(v['pms'], otherOption);
+    expect(v['pms_x'], 'Своя программа');
+    expect(v['crm'], [otherOption]);
+    expect(v['crm_x'], 'Excel');
+    final ok = normalizeValues(hotel, {'pms': 'Bnovo', 'crm': ['1С']});
+    expect(ok['pms'], 'Bnovo');
+    expect(ok['crm'], ['1С']);
+    expect(ok.containsKey('pms_x'), isFalse);
   });
 
   test('запись анкеты сохраняется и читается без потерь', () {

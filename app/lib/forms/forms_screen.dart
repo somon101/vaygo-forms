@@ -11,6 +11,14 @@ import 'logo.dart';
 import 'pal.dart';
 import 'templates.dart';
 
+/// Значок типа анкеты в списках.
+IconData templateIcon(String id) => switch (id) {
+      'hotel' => Icons.hotel_outlined,
+      'services' => Icons.handyman_outlined,
+      'restaurant' => Icons.restaurant_outlined,
+      _ => Icons.shopping_cart_outlined,
+    };
+
 /// Раздел «Анкеты»: список сохранённых и выбор типа новой анкеты.
 class FormsScreen extends StatefulWidget {
   const FormsScreen({super.key});
@@ -83,11 +91,7 @@ class _FormsScreenState extends State<FormsScreen> {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Row(children: [
-            _icon(p, switch (t.id) {
-              'hotel' => Icons.hotel_outlined,
-              'services' => Icons.handyman_outlined,
-              _ => Icons.shopping_cart_outlined,
-            }),
+            _icon(p, templateIcon(t.id)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -161,7 +165,7 @@ class _FormsScreenState extends State<FormsScreen> {
           decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(20), border: Border.all(color: p.line)),
           child: Row(children: [
-            _icon(p, r.type == 'hotel' ? Icons.hotel_outlined : Icons.shopping_cart_outlined),
+            _icon(p, templateIcon(r.type)),
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

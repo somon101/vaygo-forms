@@ -36,6 +36,7 @@ class _FormFillScreenState extends State<FormFillScreen> {
     final now = DateTime.now();
     _rec = widget.record ??
         FormRecord(id: newId(), type: _t.id, createdAt: now, updatedAt: now);
+    normalizeValues(_t, _rec.values);
   }
 
   @override
@@ -214,10 +215,11 @@ class _FormFillScreenState extends State<FormFillScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _label(p, q.label),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final o in q.options)
+            for (final o in q.choices)
               _choice(p, o, _s(q.key) == o,
                   () => setState(() => _v[q.key] = _s(q.key) == o ? '' : o)),
           ]),
+          if (q.other && _s(q.key) == otherOption) _otherField(p, q),
           if (q.extraLabel != null && _s(q.key).isNotEmpty) ...[
             const SizedBox(height: 8),
             _field(p,
@@ -231,7 +233,7 @@ class _FormFillScreenState extends State<FormFillScreen> {
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _label(p, '${q.label} (можно несколько)'),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final o in q.options)
+            for (final o in q.choices)
               _choice(p, o, sel.contains(o), () {
                 setState(() {
                   final next = [...sel];
@@ -240,6 +242,7 @@ class _FormFillScreenState extends State<FormFillScreen> {
                 });
               }),
           ]),
+          if (q.other && sel.contains(otherOption)) _otherField(p, q),
         ]);
       case QType.yesNo:
       case QType.yesNoComment:
@@ -248,6 +251,15 @@ class _FormFillScreenState extends State<FormFillScreen> {
         return _grid(p, q);
     }
   }
+
+  /// Поле своего варианта после выбора «Другое».
+  Widget _otherField(FPal p, FormQuestion q) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: _field(p,
+            hint: 'Укажите свой вариант',
+            controller: _c('${q.key}_x', _s('${q.key}_x')),
+            onChanged: (s) => setState(() => _v['${q.key}_x'] = s)),
+      );
 
   Widget _yesNo(FPal p, FormQuestion q) {
     final withComment = q.type == QType.yesNoComment;

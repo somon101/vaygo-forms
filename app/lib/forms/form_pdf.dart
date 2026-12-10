@@ -79,8 +79,19 @@ class FormPdf {
           child: _t(q.label, bold: true),
         ));
         out.add(pw.Wrap(spacing: 14, runSpacing: 3, children: [
-          for (final o in q.options) _t('${_box(sel.contains(o))} $o'),
+          for (final o in q.choices) _t('${_box(sel.contains(o))} $o'),
         ]));
+        if (q.other && sel.contains(otherOption)) {
+          out.add(pw.Padding(
+            padding: const pw.EdgeInsets.only(top: 3),
+            child: pw.RichText(
+              text: pw.TextSpan(style: const pw.TextStyle(fontSize: 9.5), children: [
+                pw.TextSpan(text: '$otherOption: ', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                pw.TextSpan(text: _s(v, '${q.key}_x')),
+              ]),
+            ),
+          ));
+        }
         if (q.extraLabel != null) {
           final x = _s(v, '${q.key}_x');
           out.add(pw.Padding(
@@ -166,7 +177,8 @@ class FormPdf {
     return out;
   }
 
-  static Future<Uint8List> build(FormTemplate t, Map<String, dynamic> v) async {
+  static Future<Uint8List> build(FormTemplate t, Map<String, dynamic> values) async {
+    final v = normalizeValues(t, Map<String, dynamic>.of(values));
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans.ttf'));
     final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/DejaVuSans-Bold.ttf'));
     final doc = pw.Document(

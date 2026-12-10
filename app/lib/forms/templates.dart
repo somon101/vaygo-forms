@@ -12,6 +12,10 @@ class FormQuestion {
   final List<String> rows; // yesNo, yesNoComment
   final List<String> columns; // grid
   final bool email; // поле электронной почты: своя клавиатура и проверка
+  /// one, many: в конце вариант «Другое» и поле для своего ответа (`key_x`).
+  final bool other;
+  /// Вопрос о системе учёта (CRM, POS, PMS и т. п.): есть в каждой анкете.
+  final bool accounting;
 
   const FormQuestion._(this.key, this.label, this.type,
       {this.hint,
@@ -19,7 +23,9 @@ class FormQuestion {
       this.extraLabel,
       this.rows = const [],
       this.columns = const [],
-      this.email = false});
+      this.email = false,
+      this.other = false,
+      this.accounting = false});
 
   const FormQuestion.text(String key, String label, {String? hint})
       : this._(key, label, QType.text, hint: hint);
@@ -29,10 +35,19 @@ class FormQuestion {
   const FormQuestion.longText(String key, String label, {String? hint})
       : this._(key, label, QType.longText, hint: hint);
   const FormQuestion.one(String key, String label, List<String> options,
-      {String? extraLabel})
-      : this._(key, label, QType.one, options: options, extraLabel: extraLabel);
-  const FormQuestion.many(String key, String label, List<String> options)
-      : this._(key, label, QType.many, options: options);
+      {String? extraLabel, bool other = false, bool accounting = false})
+      : this._(key, label, QType.one,
+            options: options,
+            extraLabel: extraLabel,
+            other: other,
+            accounting: accounting);
+  const FormQuestion.many(String key, String label, List<String> options,
+      {bool other = false, bool accounting = false})
+      : this._(key, label, QType.many,
+            options: options, other: other, accounting: accounting);
+
+  /// Варианты на экране и в PDF: с «Другое» в конце, если оно разрешено.
+  List<String> get choices => other ? [...options, otherOption] : options;
   const FormQuestion.yesNo(String key, String label, List<String> rows)
       : this._(key, label, QType.yesNo, rows: rows);
   const FormQuestion.yesNoComment(String key, String label, List<String> rows)
@@ -144,14 +159,81 @@ class FormTemplate {
     ]);
   }
 
-  /// Всё, что обязано быть в каждой анкете: почта и карточка предприятия.
-  FormTemplate withStandardFields() => withEmailField().withCompanyCard();
+  /// Гарантирует вопрос о системе учёта: если в шаблоне его нет, общий
+  /// вопрос [accountingQuestion] дописывается в конец карточки предприятия.
+  FormTemplate withAccountingField() {
+    final has = sections.any((s) => s.questions.any((q) => q.accounting));
+    if (has || sections.isEmpty) return this;
+    final keys = _keys;
+    var i = sections.indexWhere((s) => s.title == companyCardTitle);
+    if (i < 0) i = 0;
+    final q = keys.contains(accountingQuestion.key)
+        ? FormQuestion.many('accsys', accountingQuestion.label,
+            accountingQuestion.options,
+            other: true, accounting: true)
+        : accountingQuestion;
+    final s = sections[i];
+    return _withSections([
+      ...sections.take(i),
+      FormSection(s.title, [...s.questions, q], note: s.note),
+      ...sections.skip(i + 1),
+    ]);
+  }
+
+  /// Всё, что обязано быть в каждой анкете: почта, карточка предприятия
+  /// и система учёта.
+  FormTemplate withStandardFields() =>
+      withEmailField().withCompanyCard().withAccountingField();
 }
 
 /// Стандартное поле электронной почты для уведомлений (есть в каждой анкете).
 const emailQuestion = FormQuestion.email(
     'email', 'Электронная почта для уведомлений',
     hint: 'name@example.com');
+
+/// Вариант «Другое»: после него появляется поле для своего ответа.
+const otherOption = 'Другое';
+
+/// Общий вопрос о системе учёта для типа анкеты, где своего нет.
+const accountingQuestion = FormQuestion.many(
+    'crm',
+    'Система учёта / CRM',
+    ['1С', 'МойСклад', 'Битрикс24', 'amoCRM', 'Excel / Google Таблицы', 'Не используется'],
+    other: true,
+    accounting: true);
+
+/// Приводит старые ответы к вариантам: если в поле с «Другое» записан текст,
+/// которого нет среди вариантов (раньше поле было текстовым), он становится
+/// ответом «Другое» с этим текстом. Меняет [v] на месте и возвращает его.
+Map<String, dynamic> normalizeValues(FormTemplate t, Map<String, dynamic> v) {
+  for (final s in t.sections) {
+    for (final q in s.questions) {
+      if (!q.other) continue;
+      final x = v[q.key];
+      final extra = <String>[];
+      if (q.type == QType.one) {
+        if (x is String && x.trim().isNotEmpty && !q.choices.contains(x)) {
+          extra.add(x.trim());
+          v[q.key] = otherOption;
+        }
+      } else if (q.type == QType.many) {
+        final list = x is List
+            ? [for (final e in x) '$e']
+            : (x is String && x.trim().isNotEmpty ? [x.trim()] : <String>[]);
+        final known = [for (final e in list) if (q.choices.contains(e)) e];
+        extra.addAll(list.where((e) => !q.choices.contains(e)));
+        if (extra.isNotEmpty && !known.contains(otherOption)) known.add(otherOption);
+        if (x is! List || extra.isNotEmpty) v[q.key] = known;
+      }
+      if (extra.isNotEmpty) {
+        final cur = v['${q.key}_x'];
+        final had = cur is String ? cur.trim() : '';
+        v['${q.key}_x'] = [if (had.isNotEmpty) had, ...extra].join(', ');
+      }
+    }
+  }
+  return v;
+}
 
 /// Ключ поля «Форма работы с VAYGO» (одна из: ИП, самозанятый, ООО, физлицо).
 const bizFormKey = 'bizform';
@@ -249,7 +331,15 @@ const groceryForm = FormTemplate(
     ], note: 'Обязательное условие'),
     FormSection('Ассортимент и техническая готовность', [
       FormQuestion.text('sku', 'Примерное количество товарных позиций'),
-      FormQuestion.text('sys', 'Учётная система (если используется)'),
+      FormQuestion.many('sys', 'Учётная система / касса', [
+        '1С: Розница',
+        'МойСклад',
+        'Контур.Маркет',
+        'Эвотор',
+        'Frontol',
+        'СБИС',
+        'Не используется',
+      ], other: true, accounting: true),
       FormQuestion.many('have', 'Что уже имеется?',
           ['Электронный каталог', 'Фото товаров', 'Выгрузка цен и остатков']),
       FormQuestion.one('net', 'Устройство с интернетом для приёма заказов',
@@ -358,12 +448,30 @@ const hotelForm = FormTemplate(
           hint: 'Причины, порядок уведомления, кто отвечает за гостя'),
     ]),
     FormSection('Система учёта и техническая готовность', [
-      FormQuestion.text('pms', 'Используемая PMS',
-          hint: 'Название системы. Если PMS нет, напишите «не используется»'),
-      FormQuestion.text('cm', 'Channel Manager',
-          hint: 'Название системы. Если нет, напишите «не используется»'),
-      FormQuestion.text('crm', 'CRM или иной учёт',
-          hint: 'Excel, журнал, внутренняя система, другое'),
+      FormQuestion.one('pms', 'Используемая PMS', [
+        'TravelLine',
+        'Bnovo',
+        'Shelter',
+        'Контур.Отель',
+        'OPERA / Fidelio',
+        '1С: Отель',
+        'Не используется',
+      ], other: true, accounting: true),
+      FormQuestion.one('cm', 'Channel Manager', [
+        'TravelLine',
+        'Bnovo',
+        'Контур.Отель',
+        'WuBook',
+        'Не используется',
+      ], other: true),
+      FormQuestion.many('crm', 'CRM или иной учёт', [
+        'Excel / Google Таблицы',
+        'Журнал',
+        'Битрикс24',
+        'amoCRM',
+        '1С',
+        'Не используется',
+      ], other: true),
       FormQuestion.one('integr', 'Интеграция возможна', [
         'да', 'нет', 'нужно уточнить у разработчика или поставщика PMS',
       ]),
@@ -503,6 +611,15 @@ const servicesForm = FormTemplate(
       FormQuestion.text('confirm', 'Среднее время подтверждения заявки'),
       FormQuestion.text('staff', 'Количество исполнителей / специалистов'),
       FormQuestion.text('par', 'Сколько заказов одновременно возможно'),
+      FormQuestion.many('crm', 'CRM / система записи и учёта', [
+        'YCLIENTS',
+        'DIKIDI',
+        'Битрикс24',
+        'amoCRM',
+        '1С',
+        'Excel / Google Таблицы',
+        'Не используется',
+      ], other: true, accounting: true),
       FormQuestion.one('prepay', 'Предоплата',
           ['Не требуется', 'Требуется'],
           extraLabel: 'Условия предоплаты'),
@@ -550,10 +667,195 @@ const servicesForm = FormTemplate(
   ],
 );
 
+// ------------------------------------------------------------------
+// Анкета ресторана / кафе
+// ------------------------------------------------------------------
+
+const restaurantForm = FormTemplate(
+  id: 'restaurant',
+  name: 'Ресторан / кафе',
+  subtitle: 'Подключение заведения',
+  docTitle: 'АНКЕТА ПОДКЛЮЧЕНИЯ РЕСТОРАНА',
+  docSubtitle:
+      'Заполняется представителем заведения совместно с менеджером VAYGO',
+  intro:
+      'Отметьте подходящие варианты и внесите данные в свободные поля. Для каждого филиала при отличиях заполните отдельную анкету.',
+  titleKeys: ['name'],
+  prefill: {'name': 'name', 'addr': 'address'},
+  signatureLine: true,
+  footnote:
+      'Модель расчётов, состав чека и распределение обязанностей по фискализации определяются договором и платёжной схемой VAYGO.',
+  sections: [
+    FormSection('Сведения о заведении', [
+      FormQuestion.text('name', 'Коммерческое название / вывеска'),
+      FormQuestion.text('addr', 'Адрес заведения, этаж, ориентиры'),
+      FormQuestion.text('geo', 'Ссылка на геолокацию'),
+      FormQuestion.text('site', 'Сайт / социальные сети / онлайн-меню'),
+      FormQuestion.text('boss', 'Контакт руководителя',
+          hint: 'ФИО, телефон'),
+      FormQuestion.text('contact', 'Ответственный за подключение',
+          hint: 'ФИО, должность, телефон'),
+      FormQuestion.email('email', 'Электронная почта для уведомлений',
+          hint: 'name@example.com'),
+      FormQuestion.one('format', 'Формат', [
+        'ресторан',
+        'кафе',
+        'кофейня',
+        'пекарня / кондитерская',
+        'фастфуд',
+        'столовая',
+      ], other: true),
+      FormQuestion.text('cuisine', 'Тип кухни / основные специализации'),
+      FormQuestion.one('halal', 'Халяль', ['да', 'нет', 'частично']),
+      FormQuestion.one('branches', 'Филиалы', ['один', 'несколько'],
+          extraLabel: 'Сколько и где'),
+    ]),
+    FormSection('График и организация работы', [
+      FormQuestion.text('hours', 'Режим работы заведения (по дням)'),
+      FormQuestion.text('vhours', 'Часы приёма заказов через VAYGO'),
+      FormQuestion.text('kitchen', 'Время закрытия кухни / последний заказ'),
+      FormQuestion.text('holidays', 'Выходные, праздники, сезонные ограничения'),
+      FormQuestion.many('receive', 'Способы получения',
+          ['доставка VAYGO', 'самовывоз', 'предзаказ']),
+      FormQuestion.text('check', 'Средний чек / заказов в день (примерно)'),
+      FormQuestion.text('minorder', 'Минимальная сумма заказа (если есть)'),
+    ]),
+    FormSection('Доставка и самовывоз', [
+      FormQuestion.text('handoff', 'Адрес и точное место выдачи курьеру'),
+      FormQuestion.text('handby', 'Кто передаёт заказ курьеру',
+          hint: 'Должность, телефон'),
+      FormQuestion.text('problem', 'Контакт при задержке или проблеме с заказом'),
+      FormQuestion.longText('cook', 'Сроки готовности',
+          hint: 'Напитки / выпечка / холодные блюда / горячие блюда / крупные заказы'),
+      FormQuestion.text('readyhow',
+          'Как определяется и подтверждается время готовности'),
+      FormQuestion.longText('owndel', 'Своя доставка',
+          hint: 'Зоны, график, минимальный заказ, стоимость'),
+      FormQuestion.text('dellimits', 'Ограничения доставки',
+          hint: 'Блюда, радиус, время, погодные условия'),
+      FormQuestion.many('pack', 'Упаковка', [
+        'своя',
+        'требуется согласование',
+        'брендированная',
+        'термоупаковка',
+      ]),
+      FormQuestion.text('kit', 'Кто комплектует заказ',
+          hint: 'Приборы, салфетки, соусы, пломбы / маркировка'),
+    ]),
+    FormSection('Меню и контент', [
+      FormQuestion.many('menufmt', 'Формат передачи меню',
+          ['Excel', 'PDF', 'ссылка', 'фото', 'выгрузка из POS'],
+          other: true),
+      FormQuestion.one('dishphoto', 'Фото блюд',
+          ['есть для всех', 'частично', 'нужна съёмка']),
+      FormQuestion.many('cats', 'Категории', [
+        'завтраки',
+        'супы',
+        'горячее',
+        'салаты',
+        'выпечка',
+        'десерты',
+        'напитки',
+        'комбо',
+        'детское',
+      ]),
+      FormQuestion.text('items', 'Сколько позиций в меню / сколько сезонных'),
+      FormQuestion.text('priceby', 'Кто утверждает цены и изменения меню'),
+      FormQuestion.text('stop', 'Кто обновляет стоп-лист и как часто'),
+      FormQuestion.text('mods', 'Модификаторы',
+          hint: 'Размер, добавки, соусы, острота'),
+      FormQuestion.many('menuinfo', 'Что указано в меню', [
+        'состав',
+        'вес / объём',
+        'аллергены',
+        'КБЖУ',
+        'пищевая ценность',
+      ]),
+      FormQuestion.longText('promo',
+          'Специальные условия / акции / комбо / ограничения по составу'),
+    ]),
+    FormSection('Приём заказов и интеграция', [
+      FormQuestion.many('orders', 'Как принимаются онлайн-заказы сейчас',
+          ['касса / POS', 'планшет', 'телефон', 'мессенджер'],
+          other: true),
+      FormQuestion.many('pos', 'Система учёта / POS', [
+        'iiko',
+        'r_keeper',
+        'Quick Resto',
+        'Poster',
+        'СБИС Presto',
+        '1С: Общепит',
+        'Frontol',
+        'Эвотор',
+        'Не используется',
+      ], other: true, accounting: true),
+      FormQuestion.text('posver', 'Поставщик и версия системы (если известно)'),
+      FormQuestion.one('integr', 'Нужна интеграция',
+          ['да', 'нет', 'требуется консультация']),
+      FormQuestion.text('tech', 'Технический контакт / поставщик POS',
+          hint: 'Телефон, email'),
+      FormQuestion.text('who', 'Кто принимает и подтверждает заказы VAYGO'),
+      FormQuestion.text('backup', 'Резервный сотрудник при отсутствии ответственного'),
+      FormQuestion.text('device', 'Канал уведомлений / рабочее устройство / интернет'),
+      FormQuestion.longText('cancel',
+          'Порядок действий при отмене, замене блюда, отсутствии позиции'),
+    ]),
+    FormSection('Оплата, чеки, возвраты', [
+      FormQuestion.text('kkt', 'ККТ / оператор фискальных данных / ответственное лицо'),
+      FormQuestion.text('receipts',
+          'Как сейчас оформляются чеки при доставке и самовывозе'),
+      FormQuestion.text('acc', 'Контакт бухгалтерии и ответственного за сверки'),
+      FormQuestion.longText('refund',
+          'Порядок согласования возврата и компенсации по проблемным заказам'),
+    ], note: 'Налоги и банковские реквизиты — в карточке предприятия'),
+    FormSection('Качество и особые условия', [
+      FormQuestion.text('claims', 'Кто рассматривает претензии клиентов',
+          hint: 'Оперативный контакт'),
+      FormQuestion.text('storage', 'Особенности хранения и перевозки блюд',
+          hint: 'Температура, хрупкость и т. п.'),
+      FormQuestion.text('restrict',
+          'Ограничения по продаже отдельных товаров / обязательные документы'),
+      FormQuestion.longText('more', 'Дополнительные условия, важные для запуска'),
+    ]),
+    FormSection('Перечень материалов', [
+      FormQuestion.yesNoComment('attach', 'Материалы (Да — есть, Нет — нет)', [
+        'Карточка предприятия и реквизиты',
+        'Меню с актуальными ценами',
+        'Фото блюд',
+        'Логотип и обложка',
+        'Фото фасада / входа',
+        'График работы и контакты',
+        'Документы / подтверждения по заявленным свойствам',
+        'Данные POS и технический контакт',
+        'Условия самовывоза / доставки',
+      ]),
+    ]),
+    FormSection('Подключение и проверка готовности', [
+      FormQuestion.one('astatus', 'Статус анкеты', ['первичная анкета', 'уточнение']),
+      FormQuestion.one('stage', 'Текущий этап', [
+        'данные собираются',
+        'договор на согласовании',
+        'подписан',
+        'карточка',
+        'меню',
+        'обучение',
+        'тест',
+        'LIVE',
+      ]),
+      FormQuestion.text('train', 'Кто проходит обучение и участвует в тестовом заказе'),
+      FormQuestion.text('date', 'Желаемая дата подключения / тестового заказа'),
+      FormQuestion.text('mgr', 'Ответственный менеджер VAYGO и следующий шаг'),
+      FormQuestion.longText('issues', 'Нерешённые вопросы, замечания и договорённости'),
+      FormQuestion.text('repname', 'ФИО представителя / должность'),
+      FormQuestion.text('repdate', 'Дата заполнения'),
+    ]),
+  ],
+);
+
 /// Все типы анкет. Чтобы добавить новый тип: описать шаблон выше и дописать
-/// его сюда. Почта и карточка предприятия (с формой работы: ИП, самозанятый,
-/// ООО, физлицо) добавятся сами, если их нет в шаблоне.
-final formTemplates = <FormTemplate>[groceryForm, hotelForm, servicesForm]
+/// его сюда. Почта, карточка предприятия (с формой работы: ИП, самозанятый,
+/// ООО, физлицо) и система учёта добавятся сами, если их нет в шаблоне.
+final formTemplates = <FormTemplate>[groceryForm, hotelForm, servicesForm, restaurantForm]
     .map((t) => t.withStandardFields())
     .toList();
 
