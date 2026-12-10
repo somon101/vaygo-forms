@@ -142,7 +142,10 @@ jobs:
             gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id" || true
           done
           gh release delete android-latest --cleanup-tag --yes || true
-          gh release create android-latest "$APK_FILE" \
+          # копия с номером сборки: у каждой версии своя ссылка, браузер не склеит старый и новый файл
+          NUM_FILE="${APK_FILE%.apk}_${{ github.run_number }}.apk"
+          cp "$APK_FILE" "$NUM_FILE"
+          gh release create android-latest "$APK_FILE" "$NUM_FILE" \
             --prerelease --target "$GITHUB_SHA" \
             --title "$APP_LABEL (Android)" \
             --notes "Установка на телефон: разрешите установку из этого источника. Подписано постоянным ключом: ставьте поверх старой версии, удалять не нужно."
