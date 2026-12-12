@@ -1,0 +1,19 @@
+{
+  "title": "Анкеты VAYGO",
+  "about": "Перенесено из артефакта в чате. Кнопки и переключатели работают как в артефакте.",
+  "status": "run",
+  "devices": [
+    "pc",
+    "tablet",
+    "phone"
+  ],
+  "date": "2026-11-11",
+  "chat": "https://claude.ai/artifact/3R3R7d5xoQoC2RNSLXvG7c",
+  "note": "",
+  "versions": [
+    {
+      "name": "Перенесено из артефакта",
+      "file": "index.html"
+    }
+  ]
+}

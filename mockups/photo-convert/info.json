@@ -1,0 +1,19 @@
+{
+  "title": "VAYGO Анкеты — конвертация фото",
+  "about": "Перенесено из дизайн-холста в чате: все экраны холста на одной странице. Кнопки внутри экранов не нажимаются, это картинки экранов.",
+  "status": "run",
+  "devices": [
+    "pc",
+    "tablet",
+    "phone"
+  ],
+  "date": "2026-12-10",
+  "chat": "https://claude.ai/artifact/LDHUoSULTAT7QKWiRodXEk",
+  "note": "",
+  "versions": [
+    {
+      "name": "Перенесено из артефакта",
+      "file": "index.html"
+    }
+  ]
+}

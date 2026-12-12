@@ -1,0 +1,135 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Логотип Анкеты VAYGO</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<style>
+/* Макет: три варианта знака VAYGO для значка приложения, шапки и PDF. Оформление в духе app-starter: Midnight, белый знак. Layout: три колонки-карточки, внутри один знак в разных местах. */
+:root {
+  --bg: #0B0B0D; --card: #17171A; --card2: #1D1D21; --ink: #F4F5F7; --mut: #8D929C;
+  --line: rgba(255,255,255,.08); --tile: #0B0B0D; --on-tile: #F4F5F7; --navy: #0B1B4D;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #ECECEF; --card: #FFFFFF; --card2: #F4F4F6; --ink: #0D0F12; --mut: #6B7280;
+    --line: rgba(13,15,18,.09); --tile: #0B0B0D; --on-tile: #F4F5F7; color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #ECECEF; --card: #FFFFFF; --card2: #F4F4F6; --ink: #0D0F12; --mut: #6B7280;
+  --line: rgba(13,15,18,.09); --tile: #0B0B0D; --on-tile: #F4F5F7; color-scheme: light;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px;
+}
+h1 { font-size: 26px; font-weight: 800; letter-spacing: -.5px; margin: 0 0 6px; text-wrap: balance; }
+.lead { color: var(--mut); margin: 0 0 20px; max-width: 70ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; max-width: 1100px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 20px; display: grid; gap: 18px; align-content: start; min-width: 0; }
+.card h2 { margin: 0; font-size: 18px; font-weight: 800; letter-spacing: -.3px; }
+.card p { margin: 2px 0 0; color: var(--mut); font-size: 13px; }
+.cap { font-size: 11.5px; font-weight: 700; color: var(--mut); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+.tile { background: var(--tile); color: var(--on-tile); display: grid; place-items: center; flex: none; }
+.tile svg { width: 100%; height: 100%; display: block; }
+.sq { width: 96px; height: 96px; border-radius: 22px; }
+.rd { width: 96px; height: 96px; border-radius: 50%; }
+.icons { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.sm { width: 40px; height: 40px; border-radius: 11px; }
+.xs { width: 24px; height: 24px; border-radius: 7px; }
+.hdr { display: flex; align-items: center; gap: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; }
+.hdr b { font-size: 20px; font-weight: 800; letter-spacing: -.5px; }
+.hdr small { display: block; color: var(--mut); font-size: 12px; font-weight: 500; }
+.paper { background: #fff; color: #111827; border-radius: 12px; padding: 16px 18px; box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.paper .row { display: flex; align-items: center; gap: 10px; }
+.paper .tile { background: var(--navy); color: #fff; }
+.paper .word { font-weight: 800; font-size: 20px; letter-spacing: 3px; color: var(--navy); }
+.paper .t { margin-top: 10px; font-weight: 800; font-size: 13px; }
+.paper .s { color: #6B7280; font-size: 11px; }
+.bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 18px; }
+.chipb { all: unset; cursor: pointer; font-weight: 600; font-size: 13px; background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; }
+.chipb:focus-visible { outline: 2px solid #6FB0FF; outline-offset: 2px; }
+.q { margin-top: 22px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 18px 20px; max-width: 1100px; }
+.q b { display: block; margin-bottom: 6px; font-size: 15px; }
+.q ul { margin: 6px 0 0; padding-left: 18px; }
+.q li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- Знаки без фона. Цвет берётся от родителя (currentColor). -->
+  <symbol id="mA" viewBox="0 0 512 512">
+    <path d="M112 150 L236 366 L384 186" fill="none" stroke="currentColor" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="398" cy="130" r="32" fill="currentColor"/>
+  </symbol>
+  <symbol id="mB" viewBox="0 0 512 512">
+    <path d="M256 78 C176 78 116 138 116 214 C116 312 256 436 256 436 C256 436 396 312 396 214 C396 138 336 78 256 78 Z" fill="none" stroke="currentColor" stroke-width="46" stroke-linejoin="round"/>
+    <path d="M192 216 L238 262 L322 172" fill="none" stroke="currentColor" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="mC" viewBox="0 0 512 512">
+    <path d="M140 140 L256 256 L140 372" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M262 140 L378 256 L262 372" fill="none" stroke="currentColor" stroke-width="56" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+</svg>
+
+<h1>Логотип для «Анкеты VAYGO»</h1>
+<p class="lead">Три варианта знака. Каждый показан так, как будет выглядеть: значок приложения на телефоне (квадратный и круглый, потому что Android режет значок по форме телефона), шапка приложения и шапка PDF. Выберите один.</p>
+<div class="bar">
+  <button class="chipb" id="theme" type="button">Тема: тёмная</button>
+</div>
+
+<div class="grid" id="grid"></div>
+
+<div class="q">
+  <b>Что я сделаю после выбора</b>
+  <ul>
+    <li>Поставлю знак на значок приложения (вместе с круглой и квадратной формой Android) и в экран запуска.</li>
+    <li>Добавлю знак в шапку списка анкет и в шапку каждого PDF рядом со словом VAYGO.</li>
+    <li>Цвета: тёмная плитка Midnight (как в app-starter) и белый знак. В PDF плитка тёмно-синяя, как фирменный заголовок документов.</li>
+    <li>Если у VAYGO уже есть свой логотип, пришлите файл: поставлю его вместо нарисованного, а остальное останется как есть.</li>
+  </ul>
+</div>
+
+<script>
+(function () {
+  var V = [
+    { id: 'A', t: 'A · Буква V', d: 'Минимальная буква V с точкой-пунктом назначения справа.' },
+    { id: 'B', t: 'B · Метка с галочкой', d: 'Точка на карте с галочкой: подключили, анкета принята.' },
+    { id: 'C', t: 'C · Вперёд', d: 'Две стрелки-шеврона: движение, доставка, скорость.' }
+  ];
+  function glyph(id) { return '<svg viewBox="0 0 512 512"><use href="#m' + id + '"/></svg>'; }
+  document.getElementById('grid').innerHTML = V.map(function (v) {
+    return '<section class="card" aria-label="Вариант ' + v.id + '">' +
+      '<div><h2>' + v.t + '</h2><p>' + v.d + '</p></div>' +
+      '<div><div class="cap">Значок приложения</div><div class="icons">' +
+        '<div class="tile sq">' + glyph(v.id) + '</div><div class="tile rd">' + glyph(v.id) + '</div>' +
+        '<div class="tile sm">' + glyph(v.id) + '</div><div class="tile xs">' + glyph(v.id) + '</div></div></div>' +
+      '<div><div class="cap">Шапка приложения</div><div class="hdr"><div class="tile sm">' + glyph(v.id) + '</div>' +
+        '<div><b>Анкеты</b><small>VAYGO</small></div></div></div>' +
+      '<div><div class="cap">Шапка PDF</div><div class="paper"><div class="row"><div class="tile sm">' + glyph(v.id) + '</div>' +
+        '<span class="word">VAYGO</span></div><div class="t">АНКЕТА ПРОДУКТОВОГО МАГАЗИНА</div>' +
+        '<div class="s">Для оценки готовности к подключению к платформе</div></div></div>' +
+      '</section>';
+  }).join('');
+  document.getElementById('theme').addEventListener('click', function (e) {
+    var r = document.documentElement, light = r.getAttribute('data-theme') === 'light' ||
+      (!r.getAttribute('data-theme') && window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+    r.setAttribute('data-theme', light ? 'dark' : 'light');
+    e.currentTarget.textContent = 'Тема: ' + (light ? 'тёмная' : 'светлая');
+  });
+})();
+</script>
+</body>
+</html>
+
+</body></html>

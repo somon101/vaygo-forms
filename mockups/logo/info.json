@@ -1,0 +1,19 @@
+{
+  "title": "Логотип Анкеты VAYGO",
+  "about": "Перенесено из артефакта в чате. Кнопки и переключатели работают как в артефакте.",
+  "status": "run",
+  "devices": [
+    "pc",
+    "tablet",
+    "phone"
+  ],
+  "date": "2026-11-12",
+  "chat": "https://claude.ai/artifact/X6L47msUyFf5BbgjJuoBoD",
+  "note": "",
+  "versions": [
+    {
+      "name": "Перенесено из артефакта",
+      "file": "index.html"
+    }
+  ]
+}
